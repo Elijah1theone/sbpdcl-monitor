@@ -1,0 +1,8 @@
+node_modules/
+data/
+.env
+seed.csv
+*.migrated
+*.log
+.DS_Store
+docker-compose.override.yml

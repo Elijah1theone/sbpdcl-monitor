@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SBPDCL // Balance Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2322d3ee' d='M13 2 4 14h6l-1 8 9-12h-6z'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#05070d;--panel:#0b1020cc;--panel2:#0e1529;--line:#1d2a47;--ink:#e6edf9;--mute:#7b8db0;--dim:#4f6188;
+  --cyan:#22d3ee;--violet:#a78bfa;--ok:#34d399;--warn:#fbbf24;--bad:#ff4d5e;
+  --mono:'SF Mono','JetBrains Mono',Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;min-height:100vh;overflow-x:hidden}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% -10%,#10223d 0%,transparent 60%),linear-gradient(transparent 0,#05070d 100%)}
+main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 16px 80px}
+.mono{font-family:var(--mono)}
+
+/* header */
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#0e2a3d,#1b1740);border:1px solid #27407a;box-shadow:0 0 22px #22d3ee33,inset 0 0 12px #22d3ee22}
+.logo svg{width:22px;height:22px;filter:drop-shadow(0 0 6px var(--cyan));animation:zap 3.5s infinite}
+@keyframes zap{0%,90%,100%{opacity:.8}92%,96%{opacity:1;filter:drop-shadow(0 0 12px #fff)}94%{opacity:.3}}
+h1{margin:0;font:700 17px var(--mono);letter-spacing:2px;color:#f3f8ff}
+h1 b{color:var(--cyan);font-weight:700} h1 i{color:var(--dim);font-style:normal}
+.sub{font:12px var(--mono);color:var(--mute);margin-top:2px;display:flex;align-items:center;gap:8px}
+.live{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pulse 1.6s ease-in-out infinite}
+.live.busy{background:var(--warn);box-shadow:0 0 10px var(--warn);animation-duration:.6s}
+.live.off{background:var(--bad);box-shadow:0 0 10px var(--bad);animation:none}
+@keyframes pulse{50%{opacity:.35;transform:scale(.7)}}
+
+/* buttons */
+button{font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--ink);background:#101a33;border:1px solid #27385e;border-radius:9px;padding:9px 14px;cursor:pointer;position:relative;transition:.15s;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--cyan);box-shadow:0 0 14px #22d3ee33;transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0)}
+button.primary{background:linear-gradient(135deg,#22d3ee,#6366f1);border-color:transparent;color:#04101c}
+button.primary:hover:not(:disabled){box-shadow:0 0 22px #22d3ee66}
+button.ghost{background:transparent}
+button.sm{padding:5px 9px;font-size:11px}
+button.danger:hover:not(:disabled){border-color:var(--bad);box-shadow:0 0 14px #ff4d5e33;color:var(--bad)}
+button:disabled{cursor:not-allowed;opacity:.75}
+button[data-state=loading]{pointer-events:none;color:var(--mute)}
+button[data-state=loading]::before{content:"";width:13px;height:13px;border-radius:50%;border:2px solid #ffffff30;border-top-color:var(--cyan);animation:spin .7s linear infinite}
+button.primary[data-state=loading]{color:#04101c}
+button.primary[data-state=loading]::before{border-color:#04101c40;border-top-color:#04101c}
+button[data-state=success]{background:#0d2a22!important;border-color:var(--ok)!important;color:var(--ok)!important;box-shadow:0 0 16px #34d39944!important}
+button[data-state=error]{background:#2a0f16!important;border-color:var(--bad)!important;color:var(--bad)!important;animation:shake .35s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+/* stat tiles */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px 16px;backdrop-filter:blur(8px)}
+.stat::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--c,var(--cyan)),transparent);background-size:200% 100%;animation:scan 3s linear infinite}
+@keyframes scan{to{background-position:-200% 0}}
+.stat b{display:block;font:700 30px var(--mono);color:var(--c,var(--cyan));text-shadow:0 0 18px color-mix(in srgb,var(--c,var(--cyan)) 60%,transparent)}
+.stat span{font:11px var(--mono);letter-spacing:1.5px;text-transform:uppercase;color:var(--mute)}
+.stat.bad{--c:var(--bad)} .stat.ok{--c:var(--ok)} .stat.warn{--c:var(--warn)} .stat.vio{--c:var(--violet)}
+.stat.bad.on{animation:alarm 1.6s ease-in-out infinite}
+@keyframes alarm{50%{box-shadow:0 0 26px #ff4d5e44;border-color:#ff4d5e88}}
+
+/* cards */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;backdrop-filter:blur(8px);overflow:hidden}
+.card>h2{margin:0;padding:13px 18px;font:700 12px var(--mono);letter-spacing:2px;text-transform:uppercase;color:var(--cyan);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;justify-content:space-between}
+.card>h2 small{font-weight:400;color:var(--dim);letter-spacing:1px;text-transform:none}
+.pad{padding:16px 18px}
+
+/* meters */
+.meters{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;padding:14px}
+.m{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:14px 15px 12px;overflow:hidden;transition:.2s}
+.m:hover{border-color:#2f4a82;transform:translateY(-2px)}
+.m.low{border-color:#6b1f2b;background:linear-gradient(180deg,#1a0e18,var(--panel2))}
+.m.low::before{content:"";position:absolute;inset:0;border-radius:13px;box-shadow:inset 0 0 0 1px #ff4d5e55,inset 0 0 28px #ff4d5e18;animation:alarm2 1.8s ease-in-out infinite;pointer-events:none}
+@keyframes alarm2{50%{opacity:.35}}
+.m.paused{opacity:.55}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.name{font-weight:700;font-size:15px;color:#f4f8ff}
+.who{font:11px var(--mono);color:var(--mute);margin-top:2px}
+.chip{font:700 10px var(--mono);letter-spacing:1.2px;text-transform:uppercase;padding:3px 9px;border-radius:99px;border:1px solid;white-space:nowrap}
+.chip.ok{color:var(--ok);border-color:#1c5a45;background:#0d2a22}
+.chip.low{color:var(--bad);border-color:#7a2433;background:#2a0f16;animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:.45}}
+.chip.grey{color:var(--mute);border-color:#2a3a5e;background:#101a33}
+.chip.warn{color:var(--warn);border-color:#6b5316;background:#2a2410}
+.bal{font:700 28px var(--mono);margin:10px 0 8px;letter-spacing:-.5px;color:var(--ok);text-shadow:0 0 16px #34d39955}
+.bal.low{color:var(--bad);text-shadow:0 0 16px #ff4d5e88;animation:flick 4s infinite}
+.bal.none{color:var(--dim);text-shadow:none;font-size:22px}
+@keyframes flick{0%,18%,22%,25%,53%,57%,100%{opacity:1}20%,24%,55%{opacity:.5}}
+
+/* gauge */
+.gauge{position:relative;height:10px;border-radius:6px;background:#0a1226;border:1px solid var(--line);overflow:hidden}
+.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#0f9d78,var(--ok));box-shadow:0 0 12px #34d39988;transition:width .8s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+.gauge.low i{background:linear-gradient(90deg,#b4202f,var(--bad));box-shadow:0 0 12px #ff4d5e99}
+.gauge i::after{content:"";position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,transparent,#ffffff88,transparent);animation:shine 2.2s ease-in-out infinite}
+@keyframes shine{from{transform:translateX(-120%)}to{transform:translateX(330%)}}
+.gauge u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--warn);box-shadow:0 0 6px var(--warn);left:20%}
+.glabels{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--dim);margin-top:4px}
+
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:11px;flex-wrap:wrap}
+.who2{display:flex;gap:5px;flex-wrap:wrap;align-items:center;min-height:24px}
+.tag{font:11px var(--mono);color:#9fb3d9;background:#111a31;border:1px solid #27385e;border-radius:6px;padding:2px 7px}
+.tag.empty{color:var(--dim);border-style:dashed;background:none}
+.acts{display:flex;gap:5px}
+.meta{font:10px var(--mono);color:var(--dim);margin-top:8px;display:flex;justify-content:space-between;gap:8px}
+.spark{display:block;margin-top:8px}
+
+/* forms */
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:5px;font:11px var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+input,textarea{font:13px var(--mono);color:var(--ink);background:#070c19;border:1px solid #243557;border-radius:9px;padding:9px 11px;outline:none;transition:.15s}
+input:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #22d3ee22}
+input::placeholder,textarea::placeholder{color:#3d4f75}
+textarea{resize:vertical;min-height:64px}
+.hint{font:11px var(--mono);color:var(--dim);margin-top:8px}
+.hint.err{color:var(--bad)} .hint.good{color:var(--ok)}
+
+/* email log */
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 14px;text-align:left;border-bottom:1px solid #142040;font-size:12px;vertical-align:top}
+th{font:700 10px var(--mono);letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+tr:last-child td{border-bottom:0}
+td.mono{font-family:var(--mono);color:#9fb3d9;word-break:break-all}
+.empty-row{padding:22px;text-align:center;color:var(--dim);font:12px var(--mono)}
+
+/* toasts */
+#toasts{position:fixed;right:16px;bottom:16px;z-index:50;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 32px))}
+.toast{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:11px;background:#0b1428;border:1px solid var(--c);box-shadow:0 8px 30px #000a,0 0 20px color-mix(in srgb,var(--c) 30%,transparent);font:12px/1.45 var(--mono);animation:tin .25s ease-out;position:relative;overflow:hidden}
+.toast.out{animation:tout .25s ease-in forwards}
+.toast b{color:var(--c);font-size:15px;line-height:1.1}
+.toast::after{content:"";position:absolute;left:0;bottom:0;height:2px;background:var(--c);animation:life 5s linear forwards}
+@keyframes life{from{width:100%}to{width:0}}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}}
+@keyframes tout{to{opacity:0;transform:translateX(30px)}}
+
+/* dialogs */
+dialog{background:#0b1226;color:var(--ink);border:1px solid #2a4170;border-radius:16px;padding:0;width:min(560px,94vw);box-shadow:0 20px 80px #000d,0 0 40px #22d3ee22}
+dialog::backdrop{background:#02040abb;backdrop-filter:blur(4px)}
+dialog.wide{width:min(720px,96vw)}
+dialog h3{margin:0;padding:15px 20px;font:700 12px var(--mono);letter-spacing:2px;text-transform:uppercase;color:var(--cyan);border-bottom:1px solid var(--line)}
+dialog .body{padding:18px 20px;display:grid;gap:14px}
+dialog .foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
+iframe{width:100%;height:70vh;border:0;background:#05070d}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:560px){.meters{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path fill="#22d3ee" d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div>
+      <div><h1>SBPDCL <i>//</i> <b>BALANCE MONITOR</b></h1>
+        <div class="sub"><span class="live" id="live"></span><span id="sub">connecting…</span></div></div>
+    </div>
+    <button id="refresh" class="primary">⚡ Check now</button>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card"><h2>Meters <small id="mcount"></small></h2><div class="meters" id="meters"></div></div>
+
+  <div class="card"><h2>Add a meter</h2><div class="pad">
+    <form class="row" id="add" autocomplete="off">
+      <label>CA number<input name="ca" required inputmode="numeric" pattern="\d{6,20}" placeholder="100000001" style="width:170px"></label>
+      <label>Center / label<input name="place" placeholder="Boring Road Guest House" style="width:240px"></label>
+      <label style="flex:1;min-width:240px">Center head emails (optional)<input name="contacts" placeholder="head@example.com, manager@example.com"></label>
+      <button class="primary" id="addbtn">+ Add meter</button>
+    </form>
+    <div class="hint">Each meter's alerts are sent on their own, with that meter's details only. People listed here get that meter's email in CC.</div>
+  </div></div>
+
+  <div class="card"><h2>Alert settings</h2><div class="pad">
+    <form class="row" id="set">
+      <label>Alert below (₹)<input name="threshold" type="number" min="0" step="100" required style="width:130px"></label>
+      <label>Check every (min)<input name="intervalMin" type="number" min="5" max="1440" required style="width:130px"></label>
+      <label style="flex:1;min-width:220px">Main recipient (To)<input name="alertTo" required></label>
+      <label style="flex:2;min-width:300px">Common CC (every alert)<input name="alertCc"></label>
+      <button class="primary" id="savebtn">Save settings</button>
+    </form>
+    <div class="hint" id="smtp"></div>
+  </div></div>
+
+  <div class="card"><h2>Test the email <small>goes only to the address below — never to the CC list or center heads</small></h2><div class="pad">
+    <div class="row">
+      <label style="flex:1;min-width:260px">Send test to<input id="testTo" placeholder="you@example.com"></label>
+      <button id="test">✉ Send test email</button>
+      <button id="testTg">✈ Test Telegram</button>
+      <button id="testfail" class="ghost">✉ Test “cannot read” email</button>
+      <button id="preview" class="ghost">👁 Preview design</button>
+    </div>
+    <div class="hint" id="testhint">Test emails are clearly marked [TEST] and use sample data.</div>
+  </div></div>
+
+  <div class="card"><h2>Email log <small>latest 30</small></h2>
+    <div style="overflow:auto"><table><thead><tr><th>When</th><th>Type</th><th>Subject</th><th>To / CC</th><th>Result</th></tr></thead><tbody id="log"></tbody></table></div>
+  </div>
+</main>
+
+<div id="toasts"></div>
+
+<dialog id="edit"><h3>Edit meter</h3>
+  <form method="dialog" id="editf"><div class="body">
+    <div class="mono" id="editca" style="color:var(--mute);font-size:12px"></div>
+    <label>Center / label<input name="place" maxlength="80"></label>
+    <label>Center head emails — one or more, comma separated<textarea name="contacts" placeholder="head@example.com, manager@example.com"></textarea></label>
+    <div class="hint" style="margin:0">They receive only this meter's alert, in CC, in addition to the common CC list.</div>
+  </div>
+  <div class="foot"><button type="button" class="ghost" id="editcancel">Cancel</button><button type="button" class="primary" id="editsave">Save</button></div></form>
+</dialog>
+
+<dialog id="prev" class="wide"><h3>Email preview <small class="mono" style="color:var(--dim);text-transform:none;letter-spacing:0">(animates in Apple Mail / iOS Mail; Gmail and Outlook show it still)</small></h3>
+  <iframe id="pframe" title="Email preview"></iframe>
+  <div class="foot"><button type="button" class="ghost" id="pfail">Show “cannot read”</button><button type="button" class="ghost" id="plow">Show low balance</button><button type="button" id="pclose">Close</button></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const inr = n => (n<0?'-':'')+'₹'+Math.abs(Number(n)).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ago = t => { if(!t) return '—'; const s=Math.round((Date.now()-t)/1000); if(s<60) return 'just now'; if(s<3600) return Math.round(s/60)+' min ago'; if(s<86400) return Math.round(s/3600)+' h ago'; return Math.round(s/86400)+' d ago'; };
+const inn = t => { const s=Math.round((t-Date.now())/60000); return s<=1?'< 1 min':s<60?s+' min':Math.round(s/60)+' h'; };
+function el(tag, props={}, ...kids){ const e=document.createElement(tag); Object.assign(e,props); kids.flat().forEach(k=>e.append(k)); return e; }
+async function api(path, method='GET', body){
+  const r = await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j;
+}
+
+/* ---------- toasts ---------- */
+function toast(msg, type='ok'){
+  const c = {ok:'var(--ok)',err:'var(--bad)',info:'var(--cyan)'}[type];
+  const t = el('div',{className:'toast'}, el('b',{textContent:{ok:'✓',err:'✕',info:'ℹ'}[type]}), el('div',{textContent:msg}));
+  t.style.setProperty('--c',c); $('#toasts').append(t);
+  setTimeout(()=>{ t.classList.add('out'); setTimeout(()=>t.remove(),260); }, 5000);
+}
+
+/* ---------- button state machine: idle -> loading -> success|error -> idle. Blocks double clicks. ---------- */
+async function run(btn, fn, o={}){
+  if(btn.dataset.state==='loading' || btn.dataset.busy) return;
+  const label = btn.dataset.label || btn.textContent; btn.dataset.label = label; btn.dataset.busy='1';
+  btn.dataset.state='loading'; btn.disabled=true; btn.textContent = o.busy||'Working…';
+  let ok=true;
+  try{ const r = await fn(); btn.dataset.state='success'; btn.textContent='✓ '+(o.done||'Done'); if(o.ok) toast(typeof o.ok==='function'?o.ok(r):o.ok,'ok'); }
+  catch(e){ ok=false; btn.dataset.state='error'; btn.textContent='✕ '+(o.fail||'Failed'); toast(e.message,'err'); }
+  setTimeout(()=>{ btn.dataset.state=''; btn.disabled=false; btn.textContent=label; delete btn.dataset.busy; }, ok?1600:2200);
+  return ok;
+}
+
+/* ---------- rendering ---------- */
+let ST=null, lastSig='', lastPaint=0, pendingCheck=false, lastRunSeen=null;
+const TYPE_CHIP = {low:['low','Low balance'],ok:['ok','Healthy'],'no-balance':['grey','Postpaid'],error:['warn','Cannot read'],pending:['grey','Waiting…']};
+
+function spark(vals,low){
+  if(vals.length<2) return null;
+  const w=300,h=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(h-3-(v-mn)/rg*(h-6)).toFixed(1)}`).join(' ');
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox',`0 0 ${w} ${h}`); s.setAttribute('width','100%'); s.setAttribute('height',h); s.setAttribute('preserveAspectRatio','none'); s.classList.add('spark');
+  const p=document.createElementNS('http://www.w3.org/2000/svg','polyline'); p.setAttribute('points',pts); p.setAttribute('fill','none'); p.setAttribute('stroke',low?'#ff4d5e':'#22d3ee'); p.setAttribute('stroke-width','1.6'); p.setAttribute('vector-effect','non-scaling-stroke'); s.append(p); return s;
+}
+
+function meterCard(m, th){
+  const [cls,txt] = !m.monitor ? ['grey','Paused'] : (TYPE_CHIP[m.status]||TYPE_CHIP.pending);
+  const low = m.monitor && m.status==='low';
+  const pct = m.balance===null ? 0 : Math.max(2, Math.min(100, m.balance/(th*5)*100));
+  const chip = el('span',{className:'chip '+cls,textContent:txt}); if(m.error&&m.status==='error') chip.title=m.error;
+  const tags = m.contacts.length ? m.contacts.map(c=>el('span',{className:'tag',textContent:c,title:'Gets this meter\'s alerts in CC'})) : [el('span',{className:'tag empty',textContent:'no center head added'})];
+  const card = el('div',{className:'m'+(low?' low':'')+(!m.monitor?' paused':'')},
+    el('div',{className:'top'},
+      el('div',{}, el('div',{className:'name',textContent:m.place||m.name||'Unnamed meter'}), el('div',{className:'who',textContent:'CA '+m.ca+(m.type?' · '+m.type:'')+(m.division?' · '+m.division:'')})),
+      chip),
+    el('div',{className:'bal '+(low?'low':m.balance===null?'none':''),textContent:m.balance===null?(m.status==='pending'?'reading…':'no prepaid balance'):inr(m.balance)}));
+  if(m.balance!==null){
+    const g = el('div',{className:'gauge'+(low?' low':'')}, el('i',{style:'width:'+pct+'%'}), el('u'));
+    card.append(g, el('div',{className:'glabels'}, el('span',{textContent:'₹0'}), el('span',{textContent:'alert at '+inr(th)})));
+    const sp=spark(m.spark,low); if(sp) card.append(sp);
+  }
+  const bEdit = el('button',{className:'sm',textContent:'Edit',onclick:()=>openEdit(m)});
+  const bPause = el('button',{className:'sm ghost',textContent:m.monitor?'Pause':'Resume'});
+  bPause.onclick=()=>run(bPause,async()=>{await api('/api/meters/'+m.ca,'PATCH',{monitor:!m.monitor});await load(true);},{busy:'…',done:m.monitor?'Paused':'Resumed'});
+  const bDel = el('button',{className:'sm ghost danger',textContent:'Remove'});
+  bDel.onclick=()=>{ if(confirm('Remove '+(m.place||m.ca)+' and its history?')) run(bDel,async()=>{await api('/api/meters/'+m.ca,'DELETE');await load(true);},{busy:'…',done:'Removed',ok:'Meter removed'}); };
+  card.append(el('div',{className:'row2'}, el('div',{className:'who2'},tags), el('div',{className:'acts'},bEdit,bPause,bDel)),
+    el('div',{className:'meta'}, el('span',{textContent:'checked '+ago(m.lastChecked)}), el('span',{textContent:m.alerted?'alert sent':''})));
+  return card;
+}
+
+function render(st, force){
+  ST=st;
+  const sig=JSON.stringify([st.meters,st.settings,st.emails,st.running,st.smtpConfigured,st.lastMailError]);
+  const live=$('#live'); live.className='live'+(st.running?' busy':'');
+  $('#sub').textContent = st.running ? 'scanning meters…' : `last scan ${ago(st.lastRun)}  ·  next in ${st.nextRun?inn(st.nextRun):'—'}`;
+  const rb=$('#refresh'); if(!rb.dataset.busy){ rb.disabled=st.running; rb.textContent = st.running?'⚡ Scanning…':'⚡ Check now'; rb.dataset.state=st.running?'loading':''; }
+  if(pendingCheck && !st.running && st.lastRun!==lastRunSeen){
+    pendingCheck=false; const lowN=st.meters.filter(m=>m.monitor&&m.status==='low').length;
+    toast(`Scan finished — ${lowN} meter${lowN===1?'':'s'} below ₹${st.settings.threshold.toLocaleString('en-IN')}.`, lowN?'err':'ok');
+  }
+  if(!force && sig===lastSig && Date.now()-lastPaint<30000) return;
+  lastSig=sig; lastPaint=Date.now();
+
+  const ms=st.meters, mon=ms.filter(m=>m.monitor), low=mon.filter(m=>m.status==='low').length, err=mon.filter(m=>m.status==='error').length;
+  const tiles=[[ms.length,'Meters',''],[mon.filter(m=>m.balance!==null).length,'Prepaid tracked','ok'],[low,'Below ₹'+st.settings.threshold.toLocaleString('en-IN'),low?'bad on':'ok'],[err,'Cannot read',err?'warn':'vio']];
+  $('#stats').replaceChildren(...tiles.map(([n,l,c])=>el('div',{className:'stat '+c},el('b',{textContent:n}),el('span',{textContent:l}))));
+  $('#mcount').textContent = ms.length+' total';
+  const order=[...ms].sort((a,b)=>(b.status==='low')-(a.status==='low')||(a.balance??1e12)-(b.balance??1e12));
+  $('#meters').replaceChildren(...order.map(m=>meterCard(m,st.settings.threshold)));
+
+  const f=$('#set'); if(!f.contains(document.activeElement)){ f.threshold.value=st.settings.threshold; f.alertTo.value=st.settings.alertTo; f.alertCc.value=st.settings.alertCc; f.intervalMin.value=st.settings.intervalMin; }
+  if(!$('#testTo').value && document.activeElement!==$('#testTo')) $('#testTo').value=(st.settings.alertTo||'').split(',')[0].trim();
+  const sm=$('#smtp'); sm.className='hint '+((!st.smtpConfigured||st.lastMailError)?'err':'good');
+  sm.textContent = !st.smtpConfigured ? 'SMTP is not configured on the server — add SMTP_* values to .env and restart; no email will be sent.' : st.lastMailError ? 'Last email error: '+st.lastMailError : 'SMTP connected. Emails are sent from the server.';
+
+  const lg=$('#log');
+  lg.replaceChildren(...(st.emails.length ? st.emails.map(e=>el('tr',{},
+    el('td',{className:'mono',textContent:new Date(e.ts).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}),
+    el('td',{},el('span',{className:'chip '+(e.kind==='low-balance'?'low':e.kind==='test'?'grey':'warn'),style:'animation:none',textContent:e.kind})),
+    el('td',{textContent:e.subject}),
+    el('td',{className:'mono',textContent:'To: '+e.to+(e.cc?'\nCC: '+e.cc:''),style:'white-space:pre-wrap'}),
+    el('td',{},el('span',{className:'chip '+(e.ok?'ok':'low'),style:'animation:none',textContent:e.ok?'sent':'failed'}), e.error?el('div',{className:'hint err',textContent:e.error}):'')))
+    : [el('tr',{},el('td',{colSpan:5,className:'empty-row',textContent:'No emails sent yet.'}))]));
+}
+async function load(force){ try{ render(await api('/api/state'),force); }catch(e){ $('#live').className='live off'; $('#sub').textContent='cannot reach server — '+e.message; } }
+
+/* ---------- actions ---------- */
+$('#refresh').onclick = ()=> run($('#refresh'), async()=>{ lastRunSeen=ST&&ST.lastRun; await api('/api/refresh','POST'); pendingCheck=true; await load(true); }, {busy:'Starting…',done:'Scan started',ok:'Scan started — meters update as they are read.',fail:'Busy'});
+$('#add').onsubmit = e=>{ e.preventDefault(); const f=e.target;
+  run($('#addbtn'), async()=>{ await api('/api/meters','POST',{ca:f.ca.value.trim(),place:f.place.value,contacts:f.contacts.value}); f.reset(); lastRunSeen=ST&&ST.lastRun; api('/api/refresh','POST').then(()=>{pendingCheck=true;}).catch(()=>{}); await load(true); },{busy:'Adding…',done:'Added',ok:'Meter added — reading its balance now.',fail:'Not added'}); };
+$('#set').onsubmit = e=>{ e.preventDefault(); const f=e.target;
+  run($('#savebtn'), async()=>{ await api('/api/settings','PUT',{threshold:f.threshold.value,intervalMin:f.intervalMin.value,alertTo:f.alertTo.value,alertCc:f.alertCc.value}); await load(true); },{busy:'Saving…',done:'Saved',ok:'Settings saved.',fail:'Not saved'}); };
+$('#testTg').onclick=e=>run(e.currentTarget,()=>api('/api/test-telegram','POST',{}),{busy:'Sending…',done:'Sent',ok:()=>'Telegram test sent – check your phone.',fail:'Failed'});
+function sendTest(btn,kind){ run(btn, ()=>api('/api/test-email','POST',{to:$('#testTo').value.trim(),kind}), {busy:'Sending…',done:'Sent',ok:r=>`Test email delivered to ${r.to}. Check the inbox (and spam).`,fail:'Failed'}).then(()=>load(true)); }
+$('#test').onclick=()=>sendTest($('#test'),'low');
+$('#testfail').onclick=()=>sendTest($('#testfail'),'fail');
+
+/* edit dialog */
+let editing=null;
+function openEdit(m){ editing=m; $('#editca').textContent='CA '+m.ca; const f=$('#editf'); f.place.value=m.place; f.contacts.value=m.contacts.join(', '); $('#edit').showModal(); }
+$('#editcancel').onclick=()=>$('#edit').close();
+$('#editsave').onclick=()=>{ const f=$('#editf'); run($('#editsave'), async()=>{ await api('/api/meters/'+editing.ca,'PATCH',{place:f.place.value,contacts:f.contacts.value}); await load(true); setTimeout(()=>$('#edit').close(),500); },{busy:'Saving…',done:'Saved',ok:'Meter updated.',fail:'Not saved'}); };
+
+/* preview dialog */
+const showPrev=k=>{ $('#pframe').src='/api/email-preview?kind='+k; };
+$('#preview').onclick=()=>{ showPrev('low'); $('#prev').showModal(); };
+$('#plow').onclick=()=>showPrev('low'); $('#pfail').onclick=()=>showPrev('fail'); $('#pclose').onclick=()=>$('#prev').close();
+
+/* ---------- electric background: drifting grid nodes, current pulses, random lightning ---------- */
+(function(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const c=$('#bg'), x=c.getContext('2d'); let W,H,nodes=[],pulses=[],bolts=[];
+  function size(){ W=c.width=innerWidth; H=c.height=innerHeight; nodes=Array.from({length:Math.min(55,Math.round(W*H/26000))},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25})); }
+  addEventListener('resize',size); size();
+  function bolt(x1,y1,x2,y2,d,out){ if(d===0){out.push([x1,y1,x2,y2]);return;} const L=Math.hypot(x2-x1,y2-y1), mx=(x1+x2)/2+(Math.random()-.5)*L*.35, my=(y1+y2)/2+(Math.random()-.5)*L*.35; bolt(x1,y1,mx,my,d-1,out); bolt(mx,my,x2,y2,d-1,out); if(d>2&&Math.random()<.3) bolt(mx,my,mx+(Math.random()-.5)*160,my+Math.random()*140,d-2,out); }
+  function strike(){ const s=[]; const sx=Math.random()*W; bolt(sx,-10,sx+(Math.random()-.5)*300,H*(.35+Math.random()*.4),6,s); bolts.push({s,life:1}); setTimeout(strike,5000+Math.random()*9000); }
+  setTimeout(strike,2500);
+  let last=0;
+  function frame(t){
+    requestAnimationFrame(frame); if(document.hidden||t-last<33) return; last=t;
+    x.clearRect(0,0,W,H);
+    for(const n of nodes){ n.x+=n.vx; n.y+=n.vy; if(n.x<0||n.x>W)n.vx*=-1; if(n.y<0||n.y>H)n.vy*=-1; }
+    x.lineWidth=1;
+    for(let i=0;i<nodes.length;i++){ const a=nodes[i]; x.fillStyle='#22d3ee55'; x.fillRect(a.x-1,a.y-1,2,2);
+      for(let j=i+1;j<nodes.length;j++){ const b=nodes[j], d=Math.hypot(a.x-b.x,a.y-b.y); if(d<170){ x.strokeStyle=`rgba(34,211,238,${.13*(1-d/170)})`; x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y); x.stroke(); if(Math.random()<.0009&&pulses.length<14) pulses.push({a,b,t:0}); } } }
+    for(let i=pulses.length-1;i>=0;i--){ const p=pulses[i]; p.t+=.025; if(p.t>=1){pulses.splice(i,1);continue;} const px=p.a.x+(p.b.x-p.a.x)*p.t, py=p.a.y+(p.b.y-p.a.y)*p.t;
+      const g=x.createRadialGradient(px,py,0,px,py,9); g.addColorStop(0,'#e0faff'); g.addColorStop(.3,'#22d3eecc'); g.addColorStop(1,'#22d3ee00'); x.fillStyle=g; x.beginPath(); x.arc(px,py,9,0,7); x.fill(); }
+    for(let i=bolts.length-1;i>=0;i--){ const b=bolts[i]; b.life-=.07; if(b.life<=0){bolts.splice(i,1);continue;}
+      x.save(); x.globalAlpha=b.life*(Math.random()<.3?.4:1); x.shadowColor='#22d3ee'; x.shadowBlur=18; x.strokeStyle='#cffafe'; x.lineWidth=1.6; x.beginPath(); for(const s of b.s){ x.moveTo(s[0],s[1]); x.lineTo(s[2],s[3]); } x.stroke(); x.restore();
+      if(b.life>.85){ x.fillStyle='rgba(34,211,238,.05)'; x.fillRect(0,0,W,H); } }
+  }
+  requestAnimationFrame(frame);
+})();
+
+load(true); setInterval(()=>load(false), 4000);
+</script>
+</body>
+</html>

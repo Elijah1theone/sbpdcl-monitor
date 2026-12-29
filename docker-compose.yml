@@ -1,0 +1,19 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: sbpdcl
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}
+    volumes: ["mongo-data:/data/db"]
+    # only reachable from other containers; add ports: ["127.0.0.1:27017:27017"] to inspect it from the host
+  monitor:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MONGO_URL: mongodb://sbpdcl:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
+    depends_on: [mongo]
+    ports: ["3000:3000"]
+volumes:
+  mongo-data:
